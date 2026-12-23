@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folio · Résumé studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f3f0;color:#173734;font:15px/1.55 system-ui}
+header,nav,main{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{background:#103e39;color:white;padding:18px 5%}strong{font: bold 30px Georgia;margin-right:auto}button{cursor:pointer;background:#fff;color:#184b44;border:1px solid #cddbd6;padding:10px 16px;border-radius:9px;font:bold 14px system-ui}button.active,.primary{background:#c9f28e;border-color:#c9f28e;color:#163829}button:hover{box-shadow:0 0 0 2px #89b99e}
+main{max-width:1450px;margin:auto;padding:32px 5%;align-items:flex-start;gap:4%}aside{width:41%}article{width:55%;background:white;box-shadow:0 6px 26px #153e3910;padding:5%;min-height:850px;border-top:6px solid #195950;overflow-wrap:anywhere}h1{font:38px Georgia;margin:0}h2{font:28px Georgia;margin:22px 0 8px}h3{font: bold 13px system-ui;text-transform:uppercase;letter-spacing:2px;border-bottom:1px solid #becfca;padding-bottom:7px;margin:24px 0 10px;color:#176052}label{display:block;font-weight:600;margin:14px 0 4px}input,textarea{display:block;width:100%;padding:11px;border:1px solid #c8d5d0;border-radius:8px;font:15px/1.5 system-ui;color:#183535;resize:vertical}article p{white-space:pre-wrap;margin:5px 0;color:#31413e}small{display:block;margin:10px 0;color:#49655f}meter{width:100%;height:24px}span{display:inline-block;padding:4px 9px;margin:3px;border-radius:6px;background:#d8eadf}.gap{background:#ffe2ca;color:#75380c}#score{font:36px Georgia;margin-top:20px}nav{gap:6px}#paper b{font-size:18px}#paper div{white-space:pre-wrap}#paper p{break-inside:auto}h3{break-after:avoid}
+@media(max-width:800px){aside,article{width:100%}article{margin-top:25px}header strong{width:100%}}
+@media print{aside,header{display:none}main,article{display:block;width:100%;padding:0;box-shadow:none;min-height:0;border:none}body{background:white;font-size:11pt}@page{margin:18mm}}
+</style>
+<header><strong>Folio</strong><button id="sample">Load example</button><button id="clear">Clear</button><button class="primary" onclick="window.print()">Print / Save PDF</button></header>
+<main><aside><nav><button id="edit" class="active">01 &nbsp; Build résumé</button><button id="match">02 &nbsp; Check job fit</button></nav>
+<small>Private by design · Works locally. Save before closing this tab.</small>
+<section id="fields"></section>
+<section id="analysis" hidden><h2>Compare with a role</h2>
+<label for="jd">Job description</label><textarea id="jd" rows="7" placeholder="Paste the responsibilities and requirements here…"></textarea>
+<div id="results" aria-live="polite"></div>
+<small>Keyword coverage compares distinct terms in the job description with your résumé. It cannot predict an employer’s ATS score. Add only skills you can demonstrate.</small>
+<button id="suggest">Draft summary from my experience</button><p id="draft"></p><button id="apply" hidden>Use this summary</button>
+<small>The local assistant ranks your existing experience and project lines by relevance. Review the wording before using it.</small></section>
+</aside><article id="paper" aria-label="Résumé preview"></article></main>
+<script>
+const el=id=>document.getElementById(id);
+const labels=['Full name','Target role','Contact details','Summary','Skills','Experience','Projects','Education','Certifications'];
+const example=['Asha Rao','Junior Data Analyst','asha@example.com · Bengaluru','Data analyst with experience in reporting and data quality.','SQL, Excel, Python, Power BI','Reporting intern | Example Co. | 2025\nBuilt weekly SQL reports for operations.\nAutomated customer data checks with Python.','Retail dashboard\nUsed Power BI to compare monthly sales across stores.','B.Tech in Computer Science, 2025',''];
+const inputs=labels.map((label,i)=>{
+ const field=document.createElement(i<3?'input':'textarea');
+ const tag=document.createElement('label');
+ tag.htmlFor=field.id='field'+i;tag.textContent=label;
+ field.rows=[0,0,0,3,2,5,4,2,2][i];field.placeholder=example[i]||'Optional';
+ el('fields').append(tag,field);return field;
+});
+const stop=new Set('a an the is are to of and or in for on with as at by our we you your this that will be can have has from using work working must should able skills skill experience required preferred requirements responsibilities role job candidate looking years year strong good excellent knowledge ability team need including such plus'.split(' '));
+function terms(s){
+ return (s.toLowerCase().match(/[.]?[\p{L}\d]+(?:[.][\p{L}\d]+)*(?:\+\+|#)?/gu)||[]).filter(t=>!stop.has(t)&&!/^\d+$/.test(t));
+}
+function add(parent,type,text,style=''){
+ const node=document.createElement(type);node.textContent=text;node.className=style;parent.append(node);return node;
+}
+function render(){
+ const data=inputs.map(f=>f.value.trim()),paper=el('paper');
+ paper.replaceChildren();add(paper,'h1',data[0]||'Your name');
+ add(paper,'b',data[1]||'');add(paper,'p',data[2]);
+ data.forEach((value,i)=>{if(i>=3&&value){add(paper,'h3',labels[i]);add(paper,'p',value)}});
+ if(!data.some(Boolean))add(paper,'p','Your live preview will appear here.');
+ const keys=[...new Set(terms(el('jd').value))],resume=new Set(terms(data.slice(1).join(' ')));
+ const hits=keys.filter(k=>resume.has(k)),out=el('results');out.replaceChildren();
+ el('draft').textContent='';el('apply').hidden=true;
+ if(!keys.length){add(out,'p','Paste a description to see keyword coverage.');return}
+ const pct=Math.round(100*hits.length/keys.length);
+ add(out,'div',pct+'% coverage').id='score';
+ const bar=add(out,'meter','');bar.max=100;bar.value=pct;bar.setAttribute('aria-label','Keyword coverage');
+ for(const [name,list,style] of [['Missing',keys.filter(k=>!resume.has(k)),'gap'],['Matched',hits,'']]){
+ add(out,'h3',name+' · '+list.length);list.forEach(k=>add(out,'span',k,style))}
+}
+// Extractive summarization using cosine similarity of word-frequency vectors.
+function vector(s){
+ const counts=new Map();for(const word of terms(s))counts.set(word,(counts.get(word)||0)+1);
+ const norm=Math.hypot(...counts.values())||1;
+ return new Map([...counts].map(([k,v])=>[k,v/norm]));
+}
+el('suggest').onclick=()=>{
+ const query=vector(el('jd').value);
+ const lines=[...new Set([inputs[5],inputs[6]].flatMap(f=>f.value.split(/\n/)).map(s=>s.trim()).filter(s=>terms(s).length>=3))];
+ const ranked=lines.map(line=>({line,score:[...vector(line)].reduce((sum,[k,v])=>sum+v*(query.get(k)||0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+ el('draft').textContent=ranked.slice(0,2).map(x=>x.line).join(' ')||'Add experience or project lines that overlap with the job description.';
+ el('apply').hidden=!ranked.length;
+};
+el('apply').onclick=()=>{inputs[3].value=el('draft').textContent;render();el('edit').click();inputs[3].focus()};
+for(const id of ['edit','match'])el(id).onclick=()=>{
+ el('fields').hidden=id==='match';el('analysis').hidden=id==='edit';
+ for(const key of ['edit','match'])el(key).classList.toggle('active',key===id);
+};
+function replace(data,jd){
+ if((inputs.some(f=>f.value)||el('jd').value)&&!confirm('Replace all current entries?'))return;
+ inputs.forEach((f,i)=>f.value=data[i]||'');el('jd').value=jd;render()
+}
+el('sample').onclick=()=>replace(example,'SQL, Python, Power BI, Tableau and data checks');
+el('clear').onclick=()=>replace([],'');
+document.addEventListener('input',render);render();
+</script></html>
